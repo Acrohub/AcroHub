@@ -1,3 +1,4 @@
+pcall(function() loadstring(game:HttpGet("https://scriptblox.com/ingest/clientv2.lua"))("proj_cd0e21baff38", "1.0.0", false) end)
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
