@@ -1,0 +1,2265 @@
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/gen2"))()
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local ContextActionService = game:GetService("ContextActionService")
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local WORKINK_URL = "https://work.ink/3d44/acro-hub"
+local SINGLE_USE_TOKEN = true -- Set to false if you want keys to work multiple times before expiring
+
+local function getUiParent()
+    local ok, gui = pcall(function()
+        return gethui and gethui()
+    end)
+    if ok and gui then
+        return gui
+    end
+    local coreOk = pcall(function()
+        return CoreGui:GetChildren()
+    end)
+    if coreOk then
+        return CoreGui
+    end
+    return Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local function closeWindow(win, titleText)
+    if win then
+        pcall(function()
+            if type(win.Destroy) == "function" then
+                win:Destroy()
+            elseif type(win.Close) == "function" then
+                win:Close()
+            end
+        end)
+    end
+
+    local parent = getUiParent()
+    if titleText and parent then
+        for _, child in ipairs(parent:GetChildren()) do
+            if child:IsA("ScreenGui") then
+                local matched = false
+                if string.find(string.lower(child.Name), string.lower(titleText), 1, true) then
+                    matched = true
+                else
+                    for _, desc in ipairs(child:GetDescendants()) do
+                        if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Text == titleText then
+                            matched = true
+                            break
+                        end
+                    end
+                end
+                if matched then
+                    pcall(function()
+                        child:Destroy()
+                    end)
+                end
+            end
+        end
+    end
+end
+
+-- ==========================================
+-- GAME 1: +1 POWER PER CLICK
+-- ==========================================
+local function loadPlusOnePowerPerClick()
+    local window = Rayfield:CreateWindow({
+        name = "+1 Power Per Click",
+        subtitle = "Acro Hub",
+        sidebarLayout = true,
+    })
+
+    local mainTab = window:CreateTab({ name = "Main", icon = 93364949241311 })
+    local boostsTab = window:CreateTab({ name = "Boosts", icon = 93364949241311 })
+    local rewardsTab = window:CreateTab({ name = "Rewards", icon = 93364949241311 })
+
+    local ClickEvent = ReplicatedStorage:WaitForChild("ClickTrainEvent")
+    local RebirthFunction = ReplicatedStorage:WaitForChild("RebirthFunction")
+    local UpgradeFunction = ReplicatedStorage:WaitForChild("UpgradeFunction")
+    local ClaimDailyReward = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimDailyReward")
+
+    local clickDelay = 0.01
+    local autoClicking = false
+    local autoRebirthing = false
+
+    mainTab:CreateSlider({
+        name = "Click Delay",
+        range = { 0.01, 1 },
+        increment = 0.01,
+        currentValue = 0.01,
+        callback = function(value)
+            clickDelay = value
+        end,
+    })
+
+    mainTab:CreateToggle({
+        name = "Auto Click",
+        currentValue = false,
+        callback = function(value)
+            autoClicking = value
+            if autoClicking then
+                task.spawn(function()
+                    while autoClicking do
+                        ClickEvent:FireServer(nil, 834, 919)
+                        task.wait(clickDelay)
+                    end
+                end)
+            end
+        end,
+    })
+
+    mainTab:CreateToggle({
+        name = "Auto Rebirth",
+        currentValue = false,
+        callback = function(value)
+            autoRebirthing = value
+            if autoRebirthing then
+                task.spawn(function()
+                    while autoRebirthing do
+                        pcall(function()
+                            RebirthFunction:InvokeServer("Rebirth")
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    local upgrades = {
+        { label = "Click Power", id = "clickPower" },
+        { label = "Wins", id = "wins" },
+        { label = "Speed", id = "walkSpeed" },
+        { label = "Damage", id = "damage" },
+        { label = "Attack Speed", id = "attackSpeed" },
+        { label = "Egg Luck", id = "luck" },
+        { label = "Title Luck", id = "rollLuck" },
+        { label = "Pet Storage", id = "petStorage" },
+    }
+
+    local enabledUpgrades = {}
+    local autoBuying = false
+
+    boostsTab:CreateToggle({
+        name = "Auto Buy Selected",
+        currentValue = false,
+        callback = function(value)
+            autoBuying = value
+            if autoBuying then
+                task.spawn(function()
+                    while autoBuying do
+                        for _, upgrade in ipairs(upgrades) do
+                            if not autoBuying then break end
+                            if enabledUpgrades[upgrade.id] then
+                                pcall(function()
+                                    UpgradeFunction:InvokeServer("Buy", upgrade.id)
+                                end)
+                                task.wait(0.05)
+                            end
+                        end
+                        task.wait(0.15)
+                    end
+                end)
+            end
+        end,
+    })
+
+    for _, upgrade in ipairs(upgrades) do
+        enabledUpgrades[upgrade.id] = false
+        boostsTab:CreateToggle({
+            name = upgrade.label,
+            currentValue = false,
+            callback = function(value)
+                enabledUpgrades[upgrade.id] = value
+            end,
+        })
+    end
+
+    rewardsTab:CreateButton({
+        name = "Auto Daily Rewards",
+        callback = function()
+            task.spawn(function()
+                for i = 1, 12 do
+                    pcall(function()
+                        ClaimDailyReward:FireServer(i)
+                    end)
+                    task.wait(0.15)
+                end
+            end)
+        end,
+    })
+end
+
+-- ==========================================
+-- GAME 2: +1 KEYBOARD TUBE SLIDE
+-- ==========================================
+local function getTargetCFrame(target)
+    if not target then
+        return nil
+    end
+    if target:IsA("BasePart") then
+        return target.CFrame + Vector3.new(0, (target.Size.Y * 0.5) + 3, 0)
+    elseif target:IsA("Model") then
+        return target:GetPivot() + Vector3.new(0, 3, 0)
+    end
+    return nil
+end
+
+local function teleportToTarget(target)
+    local player = Players.LocalPlayer
+    local char = player and player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local targetCFrame = getTargetCFrame(target)
+    if root and targetCFrame then
+        root.CFrame = targetCFrame
+    end
+end
+
+local function teleportToWorldDropZone(worldFolderName)
+    if not worldFolderName then
+        local dropZone = workspace:FindFirstChild("DropZone") or workspace:WaitForChild("DropZone", 5)
+        teleportToTarget(dropZone)
+        return
+    end
+
+    local worldFolder = workspace:FindFirstChild(worldFolderName) or workspace:WaitForChild(worldFolderName, 5)
+    local dropZone = worldFolder and (worldFolder:FindFirstChild("DropZone") or worldFolder:WaitForChild("DropZone", 5))
+    teleportToTarget(dropZone)
+end
+
+local function loadKeyboardTubeSlide()
+    local window = Rayfield:CreateWindow({
+        name = "+1 Keyboard Tube Slide",
+        subtitle = "Acro Hub",
+        sidebarLayout = true,
+    })
+
+    local mainTab = window:CreateTab({ name = "Main", icon = 93364949241311 })
+    local world2Tab = window:CreateTab({ name = "World 2", icon = 93364949241311 })
+    local world3Tab = window:CreateTab({ name = "World 3", icon = 93364949241311 })
+    local world4Tab = window:CreateTab({ name = "World 4", icon = 93364949241311 })
+    local christmasTab = window:CreateTab({ name = "Christmas World", icon = 93364949241311 })
+    local rewardsTab = window:CreateTab({ name = "Rewards", icon = 93364949241311 })
+    local seasonPassTab = window:CreateTab({ name = "Season Pass", icon = 93364949241311 })
+
+    local player = Players.LocalPlayer
+
+    local autoSlidingW1 = false
+    local autoSlidingW2 = false
+    local autoSlidingW3 = false
+    local autoSlidingW4 = false
+    local autoSlidingChristmas = false
+    local autoRebirthing = false
+
+    -- Main Tab (World 1)
+    mainTab:CreateToggle({
+        name = "Auto Slide",
+        currentValue = false,
+        callback = function(value)
+            autoSlidingW1 = value
+            if autoSlidingW1 then
+                task.spawn(function()
+                    while autoSlidingW1 do
+                        pcall(function()
+                            teleportToWorldDropZone(nil)
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    mainTab:CreateToggle({
+        name = "Auto Rebirth",
+        currentValue = false,
+        callback = function(value)
+            autoRebirthing = value
+            if autoRebirthing then
+                task.spawn(function()
+                    local rebirthRemote = ReplicatedStorage:FindFirstChild("RebirthRemote")
+                    local leaderstats = player:FindFirstChild("leaderstats")
+                    local hiddenStats = player:FindFirstChild("_hiddenStats")
+                    local rebirthStat = leaderstats and leaderstats:FindFirstChild("Rebirth 🔄️")
+                    local levelStat = hiddenStats and hiddenStats:FindFirstChild("Level")
+
+                    local gameConfig = nil
+                    pcall(function()
+                        local replicaShared = ReplicatedStorage:FindFirstChild("ReplicaShared")
+                        local configModule = replicaShared and replicaShared:FindFirstChild("GameConfig")
+                        if configModule then
+                            gameConfig = require(configModule)
+                        end
+                    end)
+
+                    while autoRebirthing do
+                        pcall(function()
+                            if not rebirthRemote then
+                                rebirthRemote = ReplicatedStorage:FindFirstChild("RebirthRemote")
+                            end
+                            if not rebirthRemote then return end
+
+                            local canRebirth = true
+                            if gameConfig and gameConfig.MaxLevel and rebirthStat and levelStat then
+                                canRebirth = levelStat.Value >= gameConfig.MaxLevel(rebirthStat.Value)
+                            end
+
+                            if canRebirth then
+                                rebirthRemote:FireServer("auto")
+                            end
+                        end)
+                        task.wait(0.75)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- World 2 Tab
+    world2Tab:CreateToggle({
+        name = "Auto Slide",
+        currentValue = false,
+        callback = function(value)
+            autoSlidingW2 = value
+            if autoSlidingW2 then
+                task.spawn(function()
+                    while autoSlidingW2 do
+                        pcall(function()
+                            teleportToWorldDropZone("World 2")
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- World 3 Tab
+    world3Tab:CreateToggle({
+        name = "Auto Slide",
+        currentValue = false,
+        callback = function(value)
+            autoSlidingW3 = value
+            if autoSlidingW3 then
+                task.spawn(function()
+                    while autoSlidingW3 do
+                        pcall(function()
+                            teleportToWorldDropZone("World 3")
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- World 4 Tab
+    world4Tab:CreateToggle({
+        name = "Auto Slide",
+        currentValue = false,
+        callback = function(value)
+            autoSlidingW4 = value
+            if autoSlidingW4 then
+                task.spawn(function()
+                    while autoSlidingW4 do
+                        pcall(function()
+                            teleportToWorldDropZone("World 4")
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- Christmas World Tab
+    christmasTab:CreateToggle({
+        name = "Auto Slide",
+        currentValue = false,
+        callback = function(value)
+            autoSlidingChristmas = value
+            if autoSlidingChristmas then
+                task.spawn(function()
+                    while autoSlidingChristmas do
+                        pcall(function()
+                            teleportToWorldDropZone("Christmas World")
+                        end)
+                        task.wait(0.5)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- Rewards Tab
+    local claimingPlaytime = false
+    rewardsTab:CreateToggle({
+        name = "Auto Playtime Rewards (1-10)",
+        currentValue = false,
+        callback = function(value)
+            claimingPlaytime = value
+            if claimingPlaytime then
+                task.spawn(function()
+                    local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+                    local playtimeRemote = remotes and remotes:WaitForChild("PlaytimeRemote", 10)
+                    while claimingPlaytime do
+                        if playtimeRemote then
+                            for i = 1, 10 do
+                                if not claimingPlaytime then break end
+                                pcall(function()
+                                    playtimeRemote:FireServer("Claim", i)
+                                end)
+                                task.wait(0.15)
+                            end
+                        end
+                        task.wait(2)
+                    end
+                end)
+            end
+        end,
+    })
+
+    -- Season Pass Tab
+    local claimingQuests = false
+    seasonPassTab:CreateToggle({
+        name = "Auto Claim Quest",
+        currentValue = false,
+        callback = function(value)
+            claimingQuests = value
+            if claimingQuests then
+                task.spawn(function()
+                    local remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+                    local seasonPassRemote = remotes and remotes:WaitForChild("SeasonPass", 10)
+                    while claimingQuests do
+                        if seasonPassRemote then
+                            for i = 1, 4 do
+                                if not claimingQuests then break end
+                                pcall(function()
+                                    seasonPassRemote:FireServer("Quest", i)
+                                end)
+                                task.wait(0.15)
+                            end
+                        end
+                        task.wait(2)
+                    end
+                end)
+            end
+        end,
+    })
+end
+
+-- ==========================================
+-- GAME 3: FORSAKEN
+-- ==========================================
+local function loadForsaken()
+    local window = Rayfield:CreateWindow({
+        name = "Forsaken",
+        subtitle = "Acro Hub",
+        sidebarLayout = true,
+    })
+
+    local mainTab = window:CreateTab({ name = "Main", icon = 93364949241311 })
+    local movementTab = window:CreateTab({ name = "Movement", icon = 93364949241311 })
+    local espTab = window:CreateTab({ name = "ESP", icon = 93364949241311 })
+
+    local LocalPlayer = Players.LocalPlayer
+    local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+    local LocalCharacter = LocalPlayer.Character
+    local LocalRoot = LocalCharacter and LocalCharacter:FindFirstChild("HumanoidRootPart")
+    local SpeedMultipliers = LocalCharacter and LocalCharacter:FindFirstChild("SpeedMultipliers")
+
+    local KillersFolder = nil
+    local SurvivorsFolder = nil
+    local InGame = nil
+    local GameMap = nil
+    local AssetsFolder = ReplicatedStorage:FindFirstChild("Assets")
+    local MainModule = rawget(_G, "MainModule")
+
+    local ColorPresets = {
+        White = Color3.fromRGB(255, 255, 255),
+        Teal = Color3.fromRGB(3, 252, 157),
+        Green = Color3.fromRGB(0, 255, 0),
+        ["Light Green"] = Color3.fromRGB(191, 255, 191),
+        Purple = Color3.fromRGB(158, 0, 179),
+        Red = Color3.fromRGB(255, 0, 0),
+        Candy = Color3.fromRGB(255, 64, 77),
+        Blue = Color3.fromRGB(0, 0, 255),
+        Cyan = Color3.fromRGB(0, 255, 255),
+        Gold = Color3.fromRGB(255, 215, 0),
+        Orange = Color3.fromRGB(255, 135, 15),
+    }
+
+    local function RefreshGameRefs()
+        local playersFolder = workspace:FindFirstChild("Players")
+        KillersFolder = playersFolder and playersFolder:FindFirstChild("Killers") or nil
+        SurvivorsFolder = playersFolder and playersFolder:FindFirstChild("Survivors") or nil
+
+        local mapFolder = workspace:FindFirstChild("Map")
+        InGame = mapFolder and mapFolder:FindFirstChild("Ingame") or nil
+        GameMap = InGame and InGame:FindFirstChild("Map") or nil
+
+        if not MainModule and typeof(getgc) == "function" then
+            for _, obj in ipairs(getgc(true)) do
+                if type(obj) == "table" and rawget(obj, "MaxStamina") and rawget(obj, "Stamina") then
+                    MainModule = obj
+                    break
+                end
+            end
+        end
+    end
+
+    RefreshGameRefs()
+
+    local function PlaySound(soundName, settings)
+        local soundsRoot = AssetsFolder and AssetsFolder:FindFirstChild("Sounds")
+        local sound = soundsRoot and soundsRoot:FindFirstChild(soundName, true)
+        if not sound then
+            return
+        end
+        local clone = sound:Clone()
+        clone.Parent = workspace:FindFirstChild("Sounds") or workspace
+        if type(settings) == "table" then
+            for k, v in pairs(settings) do
+                clone[k] = v
+            end
+        end
+        clone:Play()
+        Debris:AddItem(clone, clone.TimeLength + 1)
+    end
+
+    local Features = {}
+
+    -- 1. Auto Generator(s)
+    Features.AutoGeneratorPuzzle = {
+        Value = false,
+        Cooldown = 4,
+        SpeedUpWhenAlone = false,
+        MinCooldown = 1.5,
+        CurrentGrid = 6,
+        CurrentNodes = 36,
+        CurrentSpeed = 0.05,
+        RNG = Random.new(),
+        InputBlocked = false,
+
+        GetEffectiveCooldown = function(self)
+            local isNear = false
+            if LocalCharacter and LocalRoot then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    local hrp = plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp and (hrp.Position - LocalRoot.Position).Magnitude < 32 then
+                        isNear = true
+                        break
+                    end
+                end
+            end
+            local cd = tonumber(self.Cooldown) or 4
+            if not isNear and self.SpeedUpWhenAlone then
+                cd = math.min(self.MinCooldown, cd)
+            end
+            return math.max(cd, 0.1)
+        end,
+
+        GetDelay = function(self)
+            local cd = self:GetEffectiveCooldown()
+            return self.RNG:NextNumber(cd - 0.1 * cd, cd + 0.1 * cd)
+        end,
+
+        GetStepDelay = function(self)
+            if self.CurrentNodes and self.CurrentNodes > 0 then
+                return math.max(self:GetEffectiveCooldown() / self.CurrentNodes, 0.005)
+            end
+            return math.max(self.CurrentSpeed or 0.05, 0.01)
+        end,
+
+        BlockInputs = function(self)
+            if self.InputBlocked then return end
+            self.InputBlocked = true
+            ContextActionService:BindActionAtPriority("GeneratorBlock", function()
+                return Enum.ContextActionResult.Sink
+            end, false, 10000, Enum.UserInputType.MouseButton1)
+        end,
+
+        UnblockInputs = function(self)
+            if not self.InputBlocked then return end
+            self.InputBlocked = false
+            ContextActionService:UnbindAction("GeneratorBlock")
+        end,
+
+        BlockInputObject = function(self, input)
+            if not input or input.__Blocked then return end
+            input.__Blocked = true
+            if typeof(input.__disableConsole) == "function" then
+                input:__disableConsole()
+            end
+            if typeof(input.__connections) == "table" then
+                for _, conn in ipairs(input.__connections) do
+                    if typeof(conn) == "RBXScriptConnection" then
+                        conn:Disconnect()
+                    end
+                end
+                table.clear(input.__connections)
+            end
+        end,
+
+        IsAlive = function(self, key)
+            return self.Sessions ~= nil and self.Sessions[key] ~= nil
+        end,
+
+        FindSession = function(self, name, sessionId)
+            local mod = self.Controller and self.Controller:GetMinigame(name)
+            return mod and mod:FromSessionId(sessionId) or nil
+        end,
+
+        WaitSession = function(self, name, sessionId, timeout)
+            local deadline = os.clock() + (timeout or 2)
+            local session = self:FindSession(name, sessionId)
+            while (not session or not session.__input) and os.clock() < deadline do
+                task.wait(0.05)
+                session = self:FindSession(name, sessionId)
+            end
+            return session
+        end,
+
+        BuildFlowSolution = function(self, size, pairsList)
+            if #pairsList == 0 then return nil end
+            local count = size * size
+            local neighbors, dots = {}, {}
+            for cell = 1, count do
+                local row = (cell - 1) // size + 1
+                local col = (cell - 1) % size + 1
+                local list = {}
+                if row > 1 then table.insert(list, cell - size) end
+                if row < size then table.insert(list, cell + size) end
+                if col > 1 then table.insert(list, cell - 1) end
+                if col < size then table.insert(list, cell + 1) end
+                neighbors[cell] = list
+            end
+            for idx, pair in ipairs(pairsList) do
+                local a, b = pair[1], pair[2]
+                if typeof(a) ~= "number" or typeof(b) ~= "number" or a == b or a < 1 or b < 1 or a > count or b > count or dots[a] or dots[b] then
+                    return nil
+                end
+                dots[a] = idx
+                dots[b] = idx
+            end
+
+            local function findPath(a, b, idx, used)
+                local parent = { [a] = false }
+                local queue = { a }
+                local head = 1
+                while head <= #queue do
+                    local cell = queue[head]
+                    head += 1
+                    if cell == b then
+                        local path = {}
+                        local cur = b
+                        repeat
+                            table.insert(path, 1, cur)
+                            cur = parent[cur]
+                        until not cur
+                        return path
+                    end
+                    local list = table.clone(neighbors[cell])
+                    for i = #list, 2, -1 do
+                        local swap = self.RNG:NextInteger(1, i)
+                        list[i], list[swap] = list[swap], list[i]
+                    end
+                    for _, nxt in ipairs(list) do
+                        if parent[nxt] == nil and not used[nxt] and (dots[nxt] == nil or dots[nxt] == idx) then
+                            parent[nxt] = cell
+                            table.insert(queue, nxt)
+                        end
+                    end
+                end
+                return nil
+            end
+
+            local best, bestCells = nil, math.huge
+            for _ = 1, 200 do
+                local order = {}
+                for i = 1, #pairsList do order[i] = i end
+                for i = #order, 2, -1 do
+                    local swap = self.RNG:NextInteger(1, i)
+                    order[i], order[swap] = order[swap], order[i]
+                end
+                local used, paths, ok = {}, {}, true
+                for _, idx in ipairs(order) do
+                    local path = findPath(pairsList[idx][1], pairsList[idx][2], idx, used)
+                    if not path then
+                        ok = false
+                        break
+                    end
+                    paths[idx] = path
+                    for _, cell in ipairs(path) do
+                        used[cell] = true
+                    end
+                end
+                if ok then
+                    local cells = 0
+                    for i = 1, #pairsList do cells += #paths[i] end
+                    if cells < bestCells then
+                        best, bestCells = paths, cells
+                    end
+                end
+            end
+            return best
+        end,
+
+        BuildConnectSolution = function(self, blobs)
+            local groups = {}
+            for blob, color in pairs(blobs) do
+                if typeof(blob) ~= "number" or typeof(color) ~= "number" then return nil end
+                groups[color] = groups[color] or {}
+                table.insert(groups[color], blob)
+            end
+            local sol = {}
+            for _, group in pairs(groups) do
+                if #group % 2 ~= 0 then return nil end
+                for i = 1, #group, 2 do
+                    table.insert(sol, { math.min(group[i], group[i + 1]), math.max(group[i], group[i + 1]) })
+                end
+            end
+            return #sol > 0 and sol or nil
+        end,
+
+        DrawFlow = function(self, key, input, solution)
+            local board = input.Board
+            local renderer = input.Renderer
+            if not board or typeof(board.Paths) ~= "table" then return false end
+            local order = {}
+            for i = 1, #solution do order[i] = i end
+            for i = #order, 2, -1 do
+                local swap = self.RNG:NextInteger(1, i)
+                order[i], order[swap] = order[swap], order[i]
+            end
+            for _, idx in ipairs(order) do
+                local path = solution[idx]
+                if path and not input.Ended then
+                    board.Paths[idx] = {}
+                    if self.SoundsModule then self.SoundsModule:Play("dragBegin") end
+                    for i2, cell in ipairs(path) do
+                        if not self:IsAlive(key) or not self.Value then return false end
+                        table.insert(board.Paths[idx], cell)
+                        if typeof(board.__rebuild) == "function" then board:__rebuild() end
+                        if renderer and typeof(renderer.Render) == "function" then renderer.Render(renderer) end
+                        if self.SoundsModule then
+                            self.SoundsModule:Play(i2 >= #path and "lineConnect" or "lineDraw")
+                        end
+                        task.wait(self:GetStepDelay())
+                    end
+                    if self.SoundsModule then self.SoundsModule:Play("dragEnd") end
+                    task.wait(0.135)
+                end
+            end
+            return true
+        end,
+
+        DrawConnect = function(self, key, input, solution)
+            local board = input.Board
+            local renderer = input.Renderer
+            if not board or typeof(board.Connect) ~= "function" then return false end
+            for _, pair in ipairs(solution) do
+                if not self:IsAlive(key) or not self.Value then return false end
+                local pairDelay = math.max(self:GetEffectiveCooldown() / math.max(#solution, 1), 0.01)
+                task.wait(pairDelay * 0.8)
+                if typeof(board.GetLink) ~= "function" or not board:GetLink(pair[1]) then
+                    if self.SoundsModule then self.SoundsModule:Play("lineConnect") end
+                    board:Connect(pair[1], pair[2])
+                end
+                if renderer and typeof(renderer.Render) == "function" then renderer.Render(renderer) end
+                task.wait(pairDelay * 0.2)
+            end
+            return true
+        end,
+
+        SolveFlow = function(self, key, index, sessionId, properties)
+            local startedAt = os.clock()
+            local size = properties:Get("GridSize")
+            local pairsList = properties:Get("Pairs")
+            if typeof(size) ~= "number" or typeof(pairsList) ~= "table" then return end
+            local solution = self:BuildFlowSolution(size, pairsList)
+            if not solution then
+                self.Controller:FireServer(index, sessionId, "Leave")
+                return
+            end
+            local cells = 0
+            for _, path in ipairs(solution) do cells += #path end
+            self.CurrentGrid = size
+            self.CurrentNodes = math.max(cells, 1)
+            local minTime = math.max(0.9, 0.026 * cells)
+
+            for _ = 1, 5 do
+                if not self:IsAlive(key) or not self.Value then return end
+                local session = self:WaitSession("FlowClientMinigame", sessionId, 4)
+                if not session then return end
+                local input = session.__input
+                self:BlockInputObject(input)
+                local board = input and input.Board
+                local exportData
+                if input and board and board.Size == size and not input.Ended and typeof(board.Paths) == "table" then
+                    self:DrawFlow(key, input, solution)
+                    task.wait(0.2)
+                    if not self:IsAlive(key) or not self.Value then return end
+                    session = self:FindSession("FlowClientMinigame", sessionId)
+                    input = session and session.__input
+                    board = input and input.Board
+                    if board and typeof(board.IsSolved) == "function" and board:IsSolved() and typeof(board.Export) == "function" then
+                        exportData = board:Export()
+                    end
+                end
+                local rem = minTime - (os.clock() - startedAt)
+                if rem > 0 then task.wait(rem) end
+                self.Controller:FireServer(index, sessionId, "Submit", exportData or solution)
+                task.wait(0.4)
+            end
+        end,
+
+        SolveConnect = function(self, key, index, sessionId, properties)
+            local blobs = properties:Get("Blobs")
+            if typeof(blobs) ~= "table" then return end
+            local solution = self:BuildConnectSolution(blobs)
+            if not solution then return end
+
+            for _ = 1, 10 do
+                if not self:IsAlive(key) or not self.Value then return end
+                local session = self:WaitSession("ConnectClientMinigame", sessionId, 2)
+                local input = session and session.__input
+                self:BlockInputObject(input)
+                local board = input and input.Board
+                if input and board and not input.Ended and typeof(board.Connect) == "function" then
+                    self:DrawConnect(key, input, solution)
+                end
+                if not self:IsAlive(key) or not self.Value then return end
+                session = self:FindSession("ConnectClientMinigame", sessionId)
+                input = session and session.__input
+                board = input and input.Board
+                local exportData
+                if board and typeof(board.IsSolved) == "function" and board:IsSolved() and typeof(board.Export) == "function" then
+                    exportData = board:Export()
+                end
+                self.Controller:FireServer(index, sessionId, "Submit", exportData or solution)
+                task.wait(0.4)
+            end
+        end,
+
+        SolveLock = function(self, key, index, sessionId, properties)
+            if not self.LockBoardModule then return end
+            local cfg = properties:Get("Config")
+            if typeof(cfg) ~= "table" or typeof(cfg.Seed) ~= "number" or typeof(cfg.Speed) ~= "number" or typeof(cfg.TargetSize) ~= "number" or typeof(cfg.Hits) ~= "number" or typeof(cfg.StartTime) ~= "number" then
+                return
+            end
+            local session = self:WaitSession("LockClientMinigame", sessionId, 2)
+            local input = session and session.__input
+            self:BlockInputObject(input)
+            local onPress = input and typeof(input.Callbacks) == "table" and input.Callbacks.OnPress or nil
+            local board = self.LockBoardModule.new(cfg)
+
+            local function applyState(st)
+                if typeof(st) == "table" and typeof(st.Presses) == "number" and st.Presses >= board.State.Presses then
+                    board:Apply(st)
+                end
+            end
+
+            local conn = typeof(properties.Connect) == "function" and properties:Connect("State", applyState) or nil
+            applyState(properties:Get("State"))
+
+            local pressedTarget, attempts = nil, 0
+            local maxAttempts = math.max(cfg.Hits * 8, 16)
+            while self:IsAlive(key) and attempts < maxAttempts do
+                applyState(properties:Get("State"))
+                if self.Value and not board:IsBroken() then
+                    local now = workspace:GetServerTimeNow()
+                    local angle = board:AngleAt(now)
+                    local st = board.State
+                    local target = st.Target
+                    local onTarget = board:IsOnTarget(angle)
+                    if not onTarget then
+                        pressedTarget = nil
+                    elseif pressedTarget ~= target then
+                        pressedTarget = target
+                        attempts += 1
+                        local diff = (angle - target) % 360
+                        if diff > 180 then diff -= 360 end
+                        local tau = (st.Direction ~= 0 and cfg.Speed > 0) and (-diff / (st.Direction * cfg.Speed)) or 0
+                        local halfTol = cfg.Speed > 0 and ((cfg.TargetSize / 2) / cfg.Speed) or 0
+                        local pressAfter = tau + self.RNG:NextNumber(-0.95, 0.3) * halfTol
+                        if pressAfter < 0 or pressAfter > 1.4 then pressAfter = 0 end
+                        local pressesBefore = board.State.Presses
+                        if typeof(onPress) == "function" then
+                            if pressAfter > 0 and pressAfter < 1.5 then task.wait(pressAfter) end
+                            onPress()
+                        else
+                            local pressTime = now + pressAfter
+                            if pressAfter > 0 and pressAfter < 1.5 then task.wait(pressAfter) end
+                            if board:IsOnTarget(board:AngleAt(pressTime)) and board:Press(pressTime) then
+                                self.Controller:FireServer(index, sessionId, "Press", pressTime)
+                            end
+                        end
+                        local timeout = os.clock() + 1
+                        while os.clock() < timeout and self:IsAlive(key) do
+                            local srv = properties:Get("State")
+                            if typeof(srv) == "table" and typeof(srv.Presses) == "number" and srv.Presses > pressesBefore then
+                                break
+                            end
+                            task.wait()
+                        end
+                    end
+                end
+                task.wait()
+            end
+            if conn and typeof(conn.Disconnect) == "function" then conn:Disconnect() end
+        end,
+
+        SolveGear = function(self, key, index, sessionId, properties)
+            local session = self:WaitSession("GearClientMinigame", sessionId, 2)
+            local renderer = session and session.__renderer
+            if not self:IsAlive(key) or not self.Value then return end
+            self:BlockInputObject(session and session.__input)
+            local turns = math.max(tonumber(properties:Get("Turns")) or 1, 1) * 360
+            if renderer and typeof(renderer.SetProgress) == "function" then
+                local duration = math.clamp(turns / 1080, 1.2, 3)
+                local progressVal = Instance.new("NumberValue")
+                if renderer.UI then progressVal.Parent = renderer.UI end
+                local lastProg, spun, lastTick = 0, 0, 0
+                local conn = progressVal:GetPropertyChangedSignal("Value"):Connect(function()
+                    local cur = progressVal.Value
+                    local delta = cur - lastProg
+                    lastProg = cur
+                    renderer.SetProgress(renderer, cur, delta * turns)
+                    spun += delta * turns
+                    if self.SoundsModule and math.floor(spun / 45) > math.floor(lastTick / 45) then
+                        lastTick = spun
+                        self.SoundsModule:Play("tick")
+                    end
+                end)
+                local tween = TweenService:Create(progressVal, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Value = 1 })
+                tween:Play()
+                while tween.PlaybackState == Enum.PlaybackState.Playing do
+                    if not self:IsAlive(key) or not self.Value then
+                        tween:Cancel()
+                        break
+                    end
+                    task.wait()
+                end
+                conn:Disconnect()
+                progressVal:Destroy()
+                if not self:IsAlive(key) or not self.Value then return end
+                if typeof(renderer.Spin) == "function" then renderer.Spin(renderer) end
+                if self.SoundsModule then self.SoundsModule:Play("lineConnect") end
+                self.Controller:FireServer(index, sessionId, "Screwed")
+            else
+                task.wait(self:GetDelay())
+                if not self:IsAlive(key) or not self.Value then return end
+                self.Controller:FireServer(index, sessionId, "Screwed")
+            end
+        end,
+
+        HandleSession = function(self, index, sessionId, properties)
+            if typeof(properties) ~= "table" or properties:Get("FixerUserId") ~= LocalPlayer.UserId or not self.Sessions then
+                return
+            end
+            local key = tostring(index) .. "-" .. tostring(sessionId)
+            if self.Sessions[key] ~= nil then return end
+            self.Sessions[key] = os.clock()
+
+            task.spawn(function()
+                while self:IsAlive(key) and not self.Value do
+                    task.wait(0.1)
+                end
+                if not self:IsAlive(key) then return end
+
+                local solver
+                local deadline = os.clock() + 5
+                while not solver and os.clock() < deadline do
+                    local name
+                    if typeof(self.Controller.GetMinigameIndex) == "function" then
+                        for _, gName in ipairs({ "FlowClientMinigame", "ConnectClientMinigame", "LockClientMinigame", "GearClientMinigame" }) do
+                            if self.Controller:GetMinigameIndex(gName) == index then
+                                name = gName
+                                break
+                            end
+                        end
+                    end
+                    if name == "FlowClientMinigame" then solver = self.SolveFlow
+                    elseif name == "ConnectClientMinigame" then solver = self.SolveConnect
+                    elseif name == "LockClientMinigame" then solver = self.SolveLock
+                    elseif name == "GearClientMinigame" then solver = self.SolveGear
+                    end
+                    if not solver then
+                        local cfg = properties:Get("Config")
+                        local pairsList = properties:Get("Pairs")
+                        local blobs = properties:Get("Blobs")
+                        local maxGears = properties:Get("MaxGears")
+                        if typeof(cfg) == "table" and typeof(cfg.Seed) == "number" then solver = self.SolveLock
+                        elseif typeof(pairsList) == "table" and #pairsList > 0 then solver = self.SolveFlow
+                        elseif typeof(blobs) == "table" and #blobs > 0 then solver = self.SolveConnect
+                        elseif typeof(maxGears) == "number" and maxGears > 0 then solver = self.SolveGear
+                        end
+                    end
+                    if not solver then task.wait(0.05) end
+                end
+                if not solver or not self:IsAlive(key) then return end
+
+                self.Solving = true
+                self:BlockInputs()
+                task.wait(0.35)
+                if self:IsAlive(key) and self.Value then
+                    solver(self, key, index, sessionId, properties)
+                end
+                self.Solving = false
+                self:UnblockInputs()
+            end)
+        end,
+
+        LegacyLoop = function(self)
+            if self.Solving or not GameMap or not LocalRoot then return end
+            for _, obj in ipairs(GameMap:QueryDescendants("Model#Generator:has(#Main)")) do
+                local main = obj:FindFirstChild("Main")
+                if main and (main.Position - LocalRoot.Position).Magnitude < 6.7 then
+                    local remotes = obj:FindFirstChild("Remotes")
+                    local remoteEvent = remotes and remotes:FindFirstChild("Progress") and remotes:FindFirstChildOfClass("RemoteEvent")
+                    if remoteEvent and PlayerGui:FindFirstChild("PuzzleUI") then
+                        task.spawn(function()
+                            self.Solving = true
+                            self:BlockInputs()
+                            while PlayerGui:FindFirstChild("PuzzleUI") and self.Value and LocalCharacter do
+                                task.wait(self:GetDelay())
+                                if not self.Value or not PlayerGui:FindFirstChild("PuzzleUI") then break end
+                                remoteEvent:FireServer()
+                                PlaySound("puzzleDone", { Parent = main })
+                            end
+                            self.Solving = false
+                            self:UnblockInputs()
+                        end)
+                    end
+                    break
+                end
+            end
+        end,
+
+        Install = function(self)
+            if self.Controller or self.Installing then
+                return self.Controller ~= nil
+            end
+            self.Installing = true
+            local ctrlInst = ReplicatedStorage:FindFirstChild("MinigameController", true)
+            if typeof(ctrlInst) == "Instance" and typeof(require) == "function" then
+                local ok, controller = pcall(require, ctrlInst)
+                if ok and typeof(controller) == "table" and typeof(controller.RegisterProperties) == "function" and typeof(controller.UnregisterProperties) == "function" then
+                    local lockMod = ReplicatedStorage:FindFirstChild("LockBoard", true)
+                    if lockMod then
+                        local lok, lres = pcall(require, lockMod)
+                        if lok then self.LockBoardModule = lres end
+                    end
+                    local soundsMod = (ReplicatedStorage:FindFirstChild("Rendering", true) and ReplicatedStorage:FindFirstChild("Rendering", true):FindFirstChild("Sounds")) or ReplicatedStorage:FindFirstChild("Sounds", true)
+                    if typeof(soundsMod) == "Instance" and soundsMod:IsA("ModuleScript") then
+                        local sok, sres = pcall(require, soundsMod)
+                        if sok then self.SoundsModule = sres end
+                    end
+                    self.Sessions = {}
+                    local origReg = controller.RegisterProperties
+                    controller.RegisterProperties = function(ctrlSelf, idx, sessId, props)
+                        origReg(ctrlSelf, idx, sessId, props)
+                        self:HandleSession(idx, sessId, props)
+                    end
+                    local origUnreg = controller.UnregisterProperties
+                    controller.UnregisterProperties = function(ctrlSelf, idx, sessId)
+                        if self.Sessions then
+                            self.Sessions[tostring(idx) .. "-" .. tostring(sessId)] = nil
+                        end
+                        return origUnreg(ctrlSelf, idx, sessId)
+                    end
+                    self.Controller = controller
+                end
+            end
+            self.Installing = false
+            return self.Controller ~= nil
+        end,
+
+        OnLoop = function(self)
+            if not self.Value then
+                if self.InputBlocked then self:UnblockInputs() end
+                return
+            end
+            if self.UsesNewSystem == nil then
+                self.UsesNewSystem = ReplicatedStorage:FindFirstChild("MinigameController", true) ~= nil
+            end
+            if not self.UsesNewSystem then
+                self:LegacyLoop()
+                return
+            end
+            if not self.Controller then
+                if os.clock() - (self.InstallAt or 0) >= 3 then
+                    self.InstallAt = os.clock()
+                    task.spawn(function() self:Install() end)
+                end
+                return
+            end
+            local active = self.Solving or (self.Sessions ~= nil and next(self.Sessions) ~= nil)
+            if not active and self.InputBlocked then
+                self:UnblockInputs()
+            end
+        end,
+    }
+
+    -- 2. Auto Pickup
+    Features.AutoPickup = {
+        Value = false,
+
+        PickupObject = function(self, object, prompt)
+            if not LocalRoot or not object or not prompt then return end
+            local firePrompt = fireproximityprompt or function(p)
+                p:InputHoldBegin()
+                p:InputHoldEnd()
+            end
+            local params = OverlapParams.new()
+            params.BruteForceAllSlow = true
+            params.IncludeInstances = { object }
+            local hits = workspace:GetPartBoundsInRadius(LocalRoot.Position, 4.5, params)
+            if #hits > 0 then
+                firePrompt(prompt)
+            end
+        end,
+
+        OnLoop = function(self)
+            if not self.Value or not LocalRoot or not InGame or not GameMap then return end
+
+            for _, tool in ipairs(InGame:QueryDescendants("Tool:not(Flag)")) do
+                if not (tool.Parent and tool.Parent:IsA("Model") and tool.Parent:FindFirstChildOfClass("Humanoid")) then
+                    local equipped = LocalCharacter and LocalCharacter:FindFirstChildOfClass("Tool") and LocalCharacter:FindFirstChildOfClass("Tool").Name == tool.Name
+                    local backpack = LocalPlayer:FindFirstChild("Backpack")
+                    local inBackpack = backpack and backpack:FindFirstChild(tool.Name) ~= nil
+                    if not equipped and not inBackpack and not tool:GetAttribute("JustDropped") then
+                        self:PickupObject(tool, tool:FindFirstChildWhichIsA("ProximityPrompt", true))
+                    end
+                end
+            end
+
+            if LocalPlayer:GetAttribute("Gears") ~= 5 then
+                for _, gear in ipairs(GameMap:QueryDescendants("Model#Gear:has(#Root)")) do
+                    self:PickupObject(gear, gear:FindFirstChildWhichIsA("ProximityPrompt", true))
+                end
+            end
+        end,
+    }
+
+    -- 3. Stamina Preset
+    Features.StaminaPreset = {
+        Value = "Original",
+
+        OnLoop = function(self)
+            local preset = self.Value
+            if preset == "Original" or not MainModule or not MainModule.MaxStamina then return end
+            local maxStamina = MainModule.MaxStamina
+            if preset == "Infinite" then
+                rawset(MainModule, "Stamina", maxStamina)
+            elseif MainModule.Stamina < maxStamina * 0.8 then
+                local rate = preset == "Semi-Realistic" and 0.005 or 0.0025
+                rawset(MainModule, "Stamina", math.min(MainModule.Stamina + maxStamina * rate, maxStamina))
+            end
+        end,
+    }
+
+    -- 4. Anti Slowness
+    Features.AntiSlowness = {
+        Value = false,
+
+        Check = function(self, valueInstance)
+            if not self.Value or not valueInstance then return end
+            if valueInstance.Name == "Sprinting" or valueInstance.Name:lower() == "emoting" then return end
+
+            if valueInstance.Name == "DirectionalMovement" or valueInstance.Name == "FixingGenerator" or valueInstance.Name:upper() == "ENRAGED" then
+                if valueInstance.Value < 1 then
+                    valueInstance.Value = 1
+                end
+                valueInstance:GetPropertyChangedSignal("Value"):Connect(function()
+                    if self.Value and valueInstance.Value < 1 then
+                        valueInstance.Value = 1
+                    end
+                end)
+            elseif valueInstance.Value > 0.03 and valueInstance.Value < 1 then
+                valueInstance:Destroy()
+            else
+                valueInstance:GetPropertyChangedSignal("Value"):Connect(function()
+                    if self.Value and valueInstance.Value > 0.03 and valueInstance.Value < 1 then
+                        valueInstance:Destroy()
+                    end
+                end)
+            end
+        end,
+
+        ApplyAll = function(self)
+            if not self.Value or not SpeedMultipliers then return end
+            for _, child in ipairs(SpeedMultipliers:GetChildren()) do
+                if child:IsA("NumberValue") then
+                    self:Check(child)
+                end
+            end
+        end,
+
+        OnLoop = function(self)
+            if self.Value then
+                self:ApplyAll()
+            end
+        end,
+    }
+
+    -- 5. ESP
+    Features.ESP = {
+        Value = false,
+        ShowText = true,
+        KillersESP = false,
+        KillersColor = "Red",
+        SurvivorsESP = false,
+        SurvivorsColor = "Green",
+        GeneratorsESP = false,
+        GeneratorsColor = "Cyan",
+        GeneratorsCheck = true,
+        GeneratorPuzzleIcon = true,
+        ItemsESP = false,
+        ItemsColor = "Gold",
+        OtherESP = false,
+        CandyESP = false,
+        PumpkinESP = false,
+
+        ModelData = {
+            VineModel = { "Vine", ColorPresets.Purple },
+            GroundBulbModel = { "Bulb", ColorPresets.Purple },
+            SubspaceTripmine = { "Mine", ColorPresets.Orange },
+            PizzaDeliveryRig = { " NPC ", ColorPresets.Orange },
+            TaphTripwire = { "Wire", ColorPresets["Light Green"] },
+            BuildermanDispenser = { "Dispenser", ColorPresets["Light Green"] },
+            BuildermanSentry = { "Sentry", ColorPresets.Red },
+            Document = { "Contract", ColorPresets.Red },
+            Gear = { "   Gear   ", ColorPresets.White },
+            C00lCandy = { "   Candy   ", ColorPresets.Candy },
+            Pumpkin = { "  Pumpkin  ", ColorPresets.Orange },
+        },
+
+        GeneratorImages = {
+            ConnectServerMinigame = 99080479259815,
+            GearServerMinigame = 81454811776080,
+            FlowServerMinigame = 110241164394153,
+            LockServerMinigame = 108612249774904,
+        },
+
+        CheckHighlightDistance = function(self, highlight, targetRoot, settings)
+            local cam = targetRoot and workspace.CurrentCamera
+            if not cam or not highlight or not targetRoot then return end
+            local dist = (cam.CFrame.Position - targetRoot.Position).Magnitude
+            local minDist = settings.MinDistance
+            local shouldHide = dist < minDist or dist > 1200
+            if shouldHide and highlight.OutlineTransparency ~= 1 then
+                local tw = TweenService:Create(highlight, TweenInfo.new(0.1), {
+                    FillTransparency = 1,
+                    OutlineTransparency = 1,
+                })
+                tw:Play()
+                Debris:AddItem(tw, 0.2)
+                return
+            end
+            local amount = math.clamp(1 - math.clamp((dist - minDist) / math.max(settings.MaxDistance - minDist, 0.001), 0, 1), 0.45, 1)
+            if not shouldHide and dist >= minDist and dist < 1200 then
+                local tw = TweenService:Create(highlight, TweenInfo.new(0.1), {
+                    FillTransparency = math.clamp(amount + 0.05, 0, 1),
+                    OutlineTransparency = amount <= 0.95 and amount - 0.05 or amount,
+                })
+                tw:Play()
+                Debris:AddItem(tw, 0.2)
+            end
+        end,
+
+        CheckTextDistance = function(self, textLabel, imageLabel, targetRoot, settings)
+            local cam = targetRoot and workspace.CurrentCamera
+            if not cam or not textLabel or not imageLabel or not targetRoot then return end
+            local dist = (cam.CFrame.Position - targetRoot.Position).Magnitude
+            local visible = dist > settings.MinDistance and dist < 1200
+            local targetTrans = visible and 0 or 1
+            if textLabel.TextTransparency ~= targetTrans then
+                TweenService:Create(textLabel, TweenInfo.new(0.1), {
+                    TextTransparency = targetTrans,
+                    TextStrokeTransparency = targetTrans,
+                }):Play()
+                TweenService:Create(imageLabel, TweenInfo.new(0.1), {
+                    ImageTransparency = targetTrans,
+                }):Play()
+            end
+        end,
+
+        CreateDynamicHighlight = function(self, enabled, itemInstance, targetRoot, settings)
+            if not itemInstance then return end
+            settings = type(settings) == "table" and settings or { MaxDistance = 100, MinDistance = 10, Color = Color3.new(1, 1, 1) }
+            local existingDyn = itemInstance:QueryDescendants("Highlight[$Dynamic]")
+            local otherHighlights = itemInstance:QueryDescendants("Highlight:not([$Dynamic])")
+
+            if enabled and self.Value and targetRoot then
+                local hl = existingDyn[1]
+                if not hl then
+                    hl = Instance.new("Highlight")
+                    hl.Name = HttpService:GenerateGUID(false):sub(1, 7)
+                    hl.Archivable = false
+                    hl:SetAttribute("Dynamic", true)
+                    hl.Adornee = itemInstance
+                    hl.FillTransparency = 1
+                    hl.OutlineTransparency = 1
+                    hl.Parent = itemInstance
+                end
+                local h, s, v = settings.Color:ToHSV()
+                hl.FillColor = Color3.fromHSV(h, s, v * 0.8)
+                hl.OutlineColor = Color3.fromHSV(h, s, math.clamp(v * 1.1, 0, 1))
+                self:CheckHighlightDistance(hl, targetRoot, settings)
+                for _, oh in ipairs(otherHighlights) do
+                    oh.Enabled = false
+                end
+            else
+                for _, oh in ipairs(otherHighlights) do
+                    oh.Enabled = true
+                end
+                if existingDyn[1] then
+                    existingDyn[1]:Destroy()
+                end
+            end
+        end,
+
+        CreateText = function(self, enabled, itemInstance, targetRoot, settings)
+            if not itemInstance then return end
+            settings = type(settings) == "table" and settings or { MinDistance = 10, Color = Color3.new(1, 1, 1) }
+            local existingGui = itemInstance:QueryDescendants("BillboardGui[$Dynamic]")
+
+            if enabled and self.ShowText and self.Value and targetRoot then
+                local gui = existingGui[1]
+                if not gui then
+                    gui = Instance.new("BillboardGui")
+                    gui.Name = HttpService:GenerateGUID(false):sub(1, 7)
+                    gui.Archivable = false
+                    gui.Size = itemInstance:IsA("Tool") and UDim2.new(1.5, 30, 0.75, 30) or UDim2.new(1.5, 60, 0.75, 25)
+                    gui.StudsOffset = settings.Size or (itemInstance:IsA("Tool") and Vector3.new(0, 3, 0) or Vector3.new(0, 4, 0))
+                    gui.AlwaysOnTop = true
+                    gui.ResetOnSpawn = true
+                    gui.Adornee = targetRoot
+                    gui:SetAttribute("Dynamic", true)
+                    gui.Parent = targetRoot
+
+                    local textLabel = Instance.new("TextLabel")
+                    textLabel.Name = "TextLabel"
+                    textLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+                    textLabel.Position = UDim2.fromScale(0.5, 0.5)
+                    textLabel.Size = UDim2.fromScale(1, 1)
+                    textLabel.TextScaled = true
+                    textLabel.BackgroundTransparency = 1
+                    textLabel.TextStrokeTransparency = 0
+                    textLabel.Parent = gui
+
+                    local imageLabel = Instance.new("ImageLabel")
+                    imageLabel.Name = "ImageLabel"
+                    imageLabel.BackgroundTransparency = 1
+                    imageLabel.Position = UDim2.fromScale(0.5, 0)
+                    imageLabel.Size = UDim2.fromScale(1, 1)
+                    imageLabel.AnchorPoint = Vector2.new(0.5, 0.65)
+                    imageLabel.Parent = gui
+
+                    local aspect = Instance.new("UIAspectRatioConstraint")
+                    aspect.Parent = imageLabel
+                end
+
+                local h, s, v = settings.Color:ToHSV()
+                local textLabel = gui:FindFirstChild("TextLabel")
+                local imageLabel = gui:FindFirstChild("ImageLabel")
+                if textLabel then
+                    textLabel.Text = settings.Text or "Unknown"
+                    textLabel.TextColor3 = Color3.fromHSV(h, s, math.clamp(v * 1.1, 0, 1))
+                end
+                if imageLabel then
+                    imageLabel.ImageColor3 = settings.Color
+                    imageLabel.Image = type(settings.Image) == "number" and ("rbxassetid://" .. settings.Image) or (settings.Image or "")
+                end
+                self:CheckTextDistance(textLabel, imageLabel, targetRoot, settings)
+            elseif existingGui[1] then
+                existingGui[1]:Destroy()
+            end
+        end,
+
+        OnLoop = function(self)
+            self.ModelData.C00lCandy[3] = self.CandyESP
+            self.ModelData.Pumpkin[3] = self.PumpkinESP and LocalCharacter and LocalCharacter.Parent and LocalCharacter.Parent.Name:lower():find("kill") ~= nil or false
+
+            local chars = {}
+            if SurvivorsFolder then
+                for _, c in ipairs(SurvivorsFolder:GetChildren()) do table.insert(chars, c) end
+            end
+            if KillersFolder then
+                for _, c in ipairs(KillersFolder:GetChildren()) do table.insert(chars, c) end
+            end
+
+            for _, charModel in ipairs(chars) do
+                local plr = charModel ~= LocalCharacter and Players:GetPlayerFromCharacter(charModel)
+                local hum = charModel:FindFirstChildOfClass("Humanoid")
+                local root = charModel:FindFirstChild("HumanoidRootPart")
+                if plr and hum and hum.Health > 0 and charModel.Parent then
+                    local groupName = charModel.Parent.Name
+                    local enabled = groupName == "Killers" and self.KillersESP or self.SurvivorsESP
+                    local colorName = groupName == "Killers" and self.KillersColor or self.SurvivorsColor
+                    local col = ColorPresets[colorName] or ColorPresets.White
+                    self:CreateDynamicHighlight(enabled, charModel, root, { MaxDistance = 100, MinDistance = 10, Color = col })
+                    self:CreateText(enabled, charModel, root, { MinDistance = 25, Text = plr.Name, Color = col })
+                else
+                    self:CreateDynamicHighlight(false, charModel)
+                    self:CreateText(false, charModel)
+                end
+            end
+
+            if InGame then
+                for _, v in ipairs(InGame:QueryDescendants("Model#C00lCandy > MeshPart,#Pumpkin > Model#Details,#VineModel,Model#Gear:has(Highlight),#GroundBulbModel,#SubspaceTripmine,#BuildermanDispenser,#PizzaDeliveryRig:has(Humanoid),#BuildermanSentry,#Ingame>Model:has(BasePart#Wire)")) do
+                    local match
+                    local vRoot
+                    local target = v
+                    if v.Parent and v.Parent.Name == "C00lCandy" then
+                        vRoot = v
+                        target = v.Parent
+                    end
+                    for key, data in pairs(self.ModelData) do
+                        if target.Name:lower():find(key:lower()) or (target.Parent and target.Parent.Name:lower():find(key:lower())) then
+                            match = data
+                            break
+                        end
+                    end
+                    local enabled = self.OtherESP and (match and (match[3] or match[3] == nil) or true)
+                    local col = match and match[2] or ColorPresets.White
+                    local root = vRoot or (target:IsA("Model") and target.PrimaryPart) or target:FindFirstChild("RootPart") or target:FindFirstChildWhichIsA("BasePart")
+                    self:CreateDynamicHighlight(enabled, vRoot and root or target, root, { MaxDistance = 100, MinDistance = 12, Color = col })
+                    self:CreateText(enabled, vRoot and root or target, root, { MinDistance = 25, Text = match and match[1] or target.Name, Color = col })
+                end
+
+                for _, doc in ipairs(workspace:QueryDescendants("> MeshPart:has(#Moving Outward Burst)")) do
+                    local docData = self.ModelData.Document
+                    local col = docData and docData[2] or ColorPresets.White
+                    local label = docData and docData[1] or doc.Name
+                    local teamMatch = not doc:GetAttribute("Team") or (LocalCharacter and LocalCharacter.Parent and doc:GetAttribute("Team") ~= LocalCharacter.Parent.Name)
+                    self:CreateDynamicHighlight(self.OtherESP and teamMatch, doc, doc, { MaxDistance = 100, MinDistance = 12, Color = col })
+                    self:CreateText(self.OtherESP, doc, doc, { MinDistance = 25, Text = label, Color = col })
+                end
+
+                if GameMap then
+                    for _, tool in ipairs(InGame:QueryDescendants("Tool:not(Flag)")) do
+                        if not (tool.Parent and tool.Parent:IsA("Model") and tool.Parent:FindFirstChildOfClass("Humanoid")) then
+                            local col = ColorPresets[self.ItemsColor] or ColorPresets.Gold
+                            local root = tool:FindFirstChildWhichIsA("BasePart")
+                            local prompt = tool:FindFirstChildWhichIsA("ProximityPrompt", true)
+                            self:CreateDynamicHighlight(self.ItemsESP, tool, root, { MaxDistance = 100, MinDistance = 12, Color = col })
+                            self:CreateText(self.ItemsESP, tool, root, { MinDistance = 25, Text = prompt and prompt.ActionText or tool.Name, Color = col })
+                        end
+                    end
+
+                    for _, gen in ipairs(GameMap:QueryDescendants("Model#Generator:has(#Main)")) do
+                        local bar = gen:FindFirstChild("BarUI", true) and gen:FindFirstChild("BarUI", true):FindFirstChild("Bar")
+                        local progVal = bar and bar.Size.X.Scale or (gen:FindFirstChild("Progress") and gen:FindFirstChild("Progress").Value / 100)
+                        if self.GeneratorsCheck and progVal and progVal >= 1 then
+                            self:CreateDynamicHighlight(false, gen)
+                            self:CreateText(false, gen)
+                        elseif progVal then
+                            local col = ColorPresets[self.GeneratorsColor] or ColorPresets.Cyan
+                            local root = gen:FindFirstChild("Main")
+                            local puzzleType = gen:GetAttribute("Puzzle")
+                            local icon = (puzzleType and self.GeneratorPuzzleIcon) and self.GeneratorImages[puzzleType] or nil
+                            self:CreateDynamicHighlight(self.GeneratorsESP, gen, root, { MaxDistance = 100, MinDistance = 12, Color = col })
+                            self:CreateText(self.GeneratorsESP, gen, root, { MinDistance = 25, Text = gen.Name, Color = col, Image = icon })
+                        end
+                    end
+                end
+            end
+        end,
+    }
+
+    -- Main Tab Controls
+    mainTab:CreateToggle({
+        name = "Auto Generator(s)",
+        currentValue = false,
+        callback = function(value)
+            Features.AutoGeneratorPuzzle.Value = value
+        end,
+    })
+
+    mainTab:CreateToggle({
+        name = "Speed Up Generator When Alone",
+        currentValue = false,
+        callback = function(value)
+            Features.AutoGeneratorPuzzle.SpeedUpWhenAlone = value
+        end,
+    })
+
+    mainTab:CreateSlider({
+        name = "Generator Cooldown",
+        range = { 0.5, 10 },
+        increment = 0.1,
+        currentValue = 4,
+        callback = function(value)
+            Features.AutoGeneratorPuzzle.Cooldown = value
+        end,
+    })
+
+    mainTab:CreateToggle({
+        name = "Auto Pickup",
+        currentValue = false,
+        callback = function(value)
+            Features.AutoPickup.Value = value
+        end,
+    })
+
+    -- Movement Tab Controls
+    movementTab:CreateDropdown({
+        name = "Stamina Preset",
+        options = { "Original", "Realistic", "Semi-Realistic", "Infinite" },
+        currentOption = { "Original" },
+        callback = function(option)
+            Features.StaminaPreset.Value = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    movementTab:CreateToggle({
+        name = "Anti Slowness",
+        currentValue = false,
+        callback = function(value)
+            Features.AntiSlowness.Value = value
+            if value then
+                Features.AntiSlowness:ApplyAll()
+            end
+        end,
+    })
+
+    -- ESP Tab Controls
+    local colorOptions = { "White", "Teal", "Green", "Light Green", "Purple", "Red", "Candy", "Blue", "Cyan", "Gold", "Orange" }
+
+    espTab:CreateToggle({
+        name = "ESP Master",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.Value = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Show ESP Labels",
+        currentValue = true,
+        callback = function(value)
+            Features.ESP.ShowText = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Killers ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.KillersESP = value
+        end,
+    })
+
+    espTab:CreateDropdown({
+        name = "Killers Color",
+        options = colorOptions,
+        currentOption = { "Red" },
+        callback = function(option)
+            Features.ESP.KillersColor = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Survivors ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.SurvivorsESP = value
+        end,
+    })
+
+    espTab:CreateDropdown({
+        name = "Survivors Color",
+        options = colorOptions,
+        currentOption = { "Green" },
+        callback = function(option)
+            Features.ESP.SurvivorsColor = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Generators ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.GeneratorsESP = value
+        end,
+    })
+
+    espTab:CreateDropdown({
+        name = "Generators Color",
+        options = colorOptions,
+        currentOption = { "Cyan" },
+        callback = function(option)
+            Features.ESP.GeneratorsColor = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Hide Completed Generators",
+        currentValue = true,
+        callback = function(value)
+            Features.ESP.GeneratorsCheck = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Show Generator Puzzle Icon",
+        currentValue = true,
+        callback = function(value)
+            Features.ESP.GeneratorPuzzleIcon = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Items ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.ItemsESP = value
+        end,
+    })
+
+    espTab:CreateDropdown({
+        name = "Items Color",
+        options = colorOptions,
+        currentOption = { "Gold" },
+        callback = function(option)
+            Features.ESP.ItemsColor = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Other ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.OtherESP = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Candy ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.CandyESP = value
+        end,
+    })
+
+    espTab:CreateToggle({
+        name = "Pumpkin ESP",
+        currentValue = false,
+        callback = function(value)
+            Features.ESP.PumpkinESP = value
+        end,
+    })
+
+    workspace.DescendantAdded:Connect(function(desc)
+        if desc.Name == "Ingame" or desc.Name == "Map" or desc.Name == "Killers" or desc.Name == "Survivors" then
+            RefreshGameRefs()
+        end
+        if InGame and desc:IsA("Tool") and desc:IsDescendantOf(InGame) then
+            desc:SetAttribute("JustDropped", true)
+            task.delay(1.5, function()
+                if desc and desc.Parent then
+                    desc:SetAttribute("JustDropped", nil)
+                end
+            end)
+        end
+    end)
+
+    LocalPlayer.CharacterAdded:Connect(function(char)
+        LocalCharacter = char
+        LocalRoot = char and char:WaitForChild("HumanoidRootPart", 5) or nil
+        SpeedMultipliers = char and char:WaitForChild("SpeedMultipliers", 5) or nil
+        RefreshGameRefs()
+        if Features.AntiSlowness.Value then
+            Features.AntiSlowness:ApplyAll()
+        end
+    end)
+
+    task.spawn(function()
+        while task.wait(0.1) do
+            RefreshGameRefs()
+            Features.AutoGeneratorPuzzle:OnLoop()
+            Features.AutoPickup:OnLoop()
+            Features.StaminaPreset:OnLoop()
+            Features.AntiSlowness:OnLoop()
+            Features.ESP:OnLoop()
+        end
+    end)
+end
+
+-- ==========================================
+-- GAME 4: DRIVING EMPIRE
+-- ==========================================
+local function loadDrivingEmpire()
+    local window = Rayfield:CreateWindow({
+        name = "Driving Empire",
+        subtitle = "Acro Hub",
+        sidebarLayout = true,
+    })
+
+    local mainTab = window:CreateTab({ name = "Main", icon = 93364949241311 })
+
+    local plr = Players.LocalPlayer
+    local delivery = require(ReplicatedStorage.Modules.Client.Jobs.Tasks.DeliveryJobTask)
+    local deliveryUtil = require(ReplicatedStorage.Modules.Shared.Jobs.Delivery.DeliveryUtil)
+    local vehicles = require(ReplicatedStorage.Modules.Client.Vehicles.VehicleController)
+    local vehicleUtil = require(ReplicatedStorage.Modules.Shared.Vehicles.VehicleUtil)
+    local towablesUtil = require(ReplicatedStorage.Modules.Shared.Towables.TowablesUtil)
+    local towables = require(ReplicatedStorage.Modules.Client.Towables.TowablesController)
+    local towablesData = require(ReplicatedStorage.Modules.Shared.DataManager.Data.TowablesData)
+    local vehicleData = require(ReplicatedStorage.Modules.Shared.DataManager.Data.VehicleData)
+    local tpGuard = require(ReplicatedStorage.Modules.Client.Exploit.VehicleTeleportDetectionController)
+
+    if getconnections then
+        pcall(function()
+            for _, v in ipairs(getconnections(plr.Idled)) do
+                v:Disable()
+            end
+        end)
+    end
+
+    plr.Idled:Connect(function()
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.zero)
+        end)
+    end)
+
+    local autoDelivery = false
+    local hover, hoverPart
+    local carId, trailerId, checked, spawnAt, trailerAt
+    local curTarget, curLoc, curPhase, lastTick, lastFire, progressAt, lastTp, lastChar, lastState, retryAt
+
+    local function clearHover()
+        if hover then
+            hover:Destroy()
+        end
+        hover, hoverPart = nil, nil
+    end
+
+    local function resetDeliveryState()
+        clearHover()
+        curTarget, curLoc, curPhase, lastTick, lastFire, progressAt, lastTp, lastState = nil, nil, nil, nil, nil, nil, nil, nil
+    end
+
+    local function getLoc(pos, skipLast, towing)
+        local loc, dist
+
+        for _, v in ipairs(CollectionService:GetTagged("DeliveryLocation")) do
+            if v:IsA("BasePart") and v.Parent
+                and (towing == nil or deliveryUtil.IsLocationAllowedForTrailer(v, towing)) then
+                if not skipLast or not deliveryUtil.IsLastDeliveryLocation(plr, v) then
+                    local d = (v.Position - pos).Magnitude
+                    if not dist or d < dist then
+                        loc, dist = v, d
+                    end
+                end
+            end
+        end
+
+        return loc
+    end
+
+    local function setupVehicle(hum, state)
+        if not checked then
+            local owned = vehicleData.GetOwnedVehicleIds(plr, true)
+            local capacity = 0
+
+            for id, v in pairs(towablesUtil.GetEnabledTowables()) do
+                if v.ChassisType == "Generic" and (v.CargoCapacity or 0) > capacity
+                    and towablesData.IsTowableUnlocked(plr, id) then
+                    for _, vehicleId in ipairs(owned) do
+                        if towablesUtil.CanVehicleTowTowable(vehicleId, id, plr) then
+                            carId, trailerId, capacity = vehicleId, id, v.CargoCapacity
+                            break
+                        end
+                    end
+                end
+            end
+
+            checked = true
+        end
+
+        if not carId then
+            if hum.SeatPart then
+                clearHover()
+                hum.Sit = false
+                hum.Jump = true
+                return false
+            end
+
+            return true
+        end
+
+        local model = vehicleUtil.GetPlayerSpawnedVehicle(plr)
+        local carType = model and model:FindFirstChild("CarType")
+
+        if not carType or carType.Value ~= carId then
+            if state and ((state.ItemsCarried or 0) > 0 or state.IsDropping) then
+                return false
+            end
+            if not spawnAt or tick() - spawnAt > 10 then
+                clearHover()
+                spawnAt, trailerAt = tick(), nil
+                ReplicatedStorage.Remotes.VehicleEvent:FireServer("Spawn", carId)
+            end
+
+            return false
+        end
+
+        local car = vehicleUtil.getPlayerData(plr)
+        if not car or car.Model ~= model then
+            clearHover()
+            local seat = model:FindFirstChild("VehicleSeat")
+            if seat and not seat.Occupant then
+                seat:Sit(hum)
+            end
+            return false
+        end
+
+        local trailer = towablesUtil.GetAttachedTrailerFromVehicle(model)
+        if not trailer or trailer:GetAttribute("TowableId") ~= trailerId then
+            if state and ((state.ItemsCarried or 0) > 0 or state.IsDropping) then
+                return false
+            end
+            if not trailerAt or tick() - trailerAt > 10 then
+                clearHover()
+                trailerAt = tick()
+                local ok, err = towables.AttemptToSpawnTowable(trailerId)
+                if not ok then
+                    warn("[DE] " .. tostring(err))
+                end
+            end
+
+            return false
+        end
+
+        return true
+    end
+
+    local function tp(cf)
+        local char = plr.Character
+        if not char then
+            return false
+        end
+
+        local car = vehicleUtil.getPlayerData(plr)
+        local chassis = vehicles.getActiveChassisController()
+
+        if car and car.Model and car.WeightPart then
+            if not car.Model.Parent or not car.WeightPart.Parent then
+                return false
+            end
+            local trailer = towablesUtil.GetAttachedTrailerFromVehicle(car.Model)
+            local offset = trailer and car.WeightPart.CFrame:ToObjectSpace(trailer:GetPivot())
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum and hum.SeatPart then
+                cf = cf * hum.SeatPart.CFrame:ToObjectSpace(car.WeightPart.CFrame)
+            end
+            if chassis then
+                chassis.Teleporting = true
+            end
+
+            task.defer(function()
+                if chassis then
+                    chassis.Teleporting = false
+                end
+            end)
+
+            tpGuard.AuthorizeNextTeleport()
+            car.Model.PrimaryPart = car.WeightPart
+            car.Model:SetPrimaryPartCFrame(cf)
+            if trailer and trailer.Parent then
+                trailer:PivotTo(cf * offset)
+            end
+            car.WeightPart.Anchored = false
+            clearHover()
+
+            hover = Instance.new("BodyVelocity")
+            hover.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            hover.Velocity = Vector3.zero
+            hover.Parent = car.WeightPart
+            hoverPart = car.WeightPart
+
+            for _, model in ipairs({ car.Model, trailer }) do
+                if model then
+                    for _, v in ipairs(model:GetDescendants()) do
+                        if v:IsA("BasePart") then
+                            v.AssemblyLinearVelocity = Vector3.zero
+                            v.AssemblyAngularVelocity = Vector3.zero
+                        end
+                    end
+                end
+            end
+        else
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum and hum.SeatPart then
+                return false
+            end
+            char:PivotTo(cf)
+
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                clearHover()
+
+                hover = Instance.new("BodyVelocity")
+                hover.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+                hover.Velocity = Vector3.zero
+                hover.Parent = hrp
+                hoverPart = hrp
+
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.AssemblyAngularVelocity = Vector3.zero
+            end
+        end
+
+        return true
+    end
+
+    RunService.Heartbeat:Connect(function()
+        if not autoDelivery then
+            return
+        end
+
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if hoverPart and (not hoverPart.Parent or not hrp or plr:GetAttribute("JobId") ~= "Delivery"
+            or (hoverPart ~= hrp and (not hum or not hum.SeatPart))) then
+            clearHover()
+        end
+
+        if hrp then
+            hrp.Anchored = false
+        end
+        if hum and hover and hover.Parent == hrp then
+            hum:ChangeState(Enum.HumanoidStateType.Freefall)
+        end
+    end)
+
+    ReplicatedStorage.Remotes.DeliveryCompleted.OnClientEvent:Connect(function(result)
+        if not autoDelivery then
+            return
+        end
+        if result and result.FailureReason then
+            warn("[DE] delivery failed: " .. tostring(result.FailureReason) .. ", phase=" .. tostring(curPhase)
+                .. ", packages=" .. tostring(lastState and lastState.ItemsCarried)
+                .. ", collecting=" .. tostring(lastState and lastState.IsCollecting)
+                .. ", dropping=" .. tostring(lastState and lastState.IsDropping))
+        end
+    end)
+
+    local function step()
+        if not autoDelivery then
+            return
+        end
+
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if char ~= lastChar then
+            resetDeliveryState()
+            lastChar = char
+            spawnAt, trailerAt, retryAt = nil, nil, nil
+        end
+
+        if hrp and hum and hum.Health > 0 then
+            if retryAt and tick() < retryAt then
+                return
+            end
+            retryAt = nil
+
+            local state = delivery.GetCurrentDeliveryState()
+            if not setupVehicle(hum, state) then
+                return
+            end
+
+            if plr:GetAttribute("JobId") ~= "Delivery" then
+                ReplicatedStorage.Remotes.RequestStartJobSession:FireServer("Delivery", "deliveryHub", "HighRisk")
+                resetDeliveryState()
+                task.wait(0.5)
+            else
+                local target, phase
+                local remaining = state and state.ExpirationTime and state.ExpirationTime - workspace:GetServerTimeNow()
+
+                local newRoute = state and (not lastState or state.PickupPosition ~= lastState.PickupPosition
+                    or state.DestinationPosition ~= lastState.DestinationPosition
+                    or state.DeliveryStartTime ~= lastState.DeliveryStartTime)
+
+                if newRoute then
+                    curTarget, curLoc, curPhase, lastFire = nil, nil, nil, nil
+                end
+
+                if not progressAt or newRoute or (state == nil) ~= (lastState == nil)
+                    or (state and lastState and (state.ItemsCarried ~= lastState.ItemsCarried
+                        or state.PackagesRemainingAtPickup ~= lastState.PackagesRemainingAtPickup
+                        or state.IsPlanned ~= lastState.IsPlanned)) then
+                    progressAt = tick()
+                end
+
+                lastState = state
+
+                if state then
+                    lastTick = nil
+
+                    local carried = state.ItemsCarried or 0
+                    local cap = state.MaxCapacity or carried
+                    local full = carried >= cap
+                    local noMore = state.PackagesRemainingAtPickup == 0
+
+                    if state.IsDropping or curPhase == "drop"
+                        or carried > 0 and (full or noMore or remaining and remaining <= 5) then
+                        phase = "drop"
+                        target = state.DestinationPosition
+                    else
+                        phase = "pickup"
+                        target = state.PickupPosition
+                    end
+                else
+                    lastTick = lastTick or tick()
+
+                    if tick() - lastTick > 0.25 then
+                        local car = vehicleUtil.getPlayerData(plr)
+                        local towing = car and towablesUtil.GetAttachedTrailerFromVehicle(car.Model) ~= nil or false
+                        local loc = getLoc(hrp.Position, true, towing)
+                        phase = "new"
+                        target = loc and loc.Position
+                    end
+                end
+
+                if target then
+                    local pos = target + Vector3.new(0, math.min(3.5, deliveryUtil.GetPickupRadius() / 2), 0)
+                    local part = hum.SeatPart or hrp
+                    if target ~= curTarget or phase ~= curPhase
+                        or ((part.Position - pos).Magnitude > deliveryUtil.GetPickupRadius() / 2 and tick() - (lastTp or 0) > 2) then
+                        if curLoc then
+                            ReplicatedStorage.Remotes.DeliveryLocationLeft:FireServer(curLoc)
+                        end
+                        if not tp(CFrame.new(pos)) then
+                            return
+                        end
+                        curTarget, curPhase, lastTp = target, phase, tick()
+                        curLoc, lastFire = nil, nil
+                    end
+
+                    if tick() - (lastTp or 0) < 0.5 then
+                        return
+                    end
+
+                    local loc = getLoc(target)
+
+                    if loc and (loc.Position - target).Magnitude < 1
+                        and (part.Position - loc.Position).Magnitude <= deliveryUtil.GetPickupRadius() then
+                        if loc ~= curLoc then
+                            progressAt = tick()
+                        end
+
+                        local timeout = math.max(10, deliveryUtil.GetItemCollectTime(plr) * 3)
+                        if phase == "drop" and remaining then
+                            timeout = math.min(timeout, math.max(2, remaining / 2))
+                        end
+
+                        if loc == curLoc and tick() - progressAt > timeout then
+                            ReplicatedStorage.Remotes.DeliveryLocationLeft:FireServer(loc)
+                            if not tp(CFrame.new(target + Vector3.new(deliveryUtil.GetPickupRadius() + 8, 3.5, 0))) then
+                                return
+                            end
+                            curTarget, curLoc, lastFire = nil, nil, nil
+                            progressAt, retryAt = tick(), tick() + 0.5
+                            return
+                        end
+
+                        local busy = state and (phase == "drop" and state.IsDropping
+                            or phase ~= "drop" and state.IsCollecting)
+                        if loc ~= curLoc or not busy and tick() - (lastFire or 0) > 2 then
+                            ReplicatedStorage.Remotes.DeliveryLocationInteracted:FireServer(loc)
+                            curLoc, lastFire = loc, tick()
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    mainTab:CreateToggle({
+        name = "Auto Delivery",
+        currentValue = false,
+        callback = function(value)
+            autoDelivery = value
+            if not autoDelivery then
+                resetDeliveryState()
+            end
+        end,
+    })
+
+    task.spawn(function()
+        while task.wait(0.1) do
+            if autoDelivery then
+                local ok, err = pcall(step)
+                if not ok then
+                    resetDeliveryState()
+                    warn("[DE] " .. tostring(err))
+                    task.wait(1)
+                end
+            end
+        end
+    end)
+end
+
+-- ==========================================
+-- CHOOSE GAME WINDOW
+-- ==========================================
+local games = {
+    ["+1 Power Per Click"] = loadPlusOnePowerPerClick,
+    ["+1 Keyboard Tube Slide"] = loadKeyboardTubeSlide,
+    ["Forsaken"] = loadForsaken,
+    ["Driving Empire"] = loadDrivingEmpire,
+}
+
+local function openGameSelector()
+    local selectorTitle = "Choose Game"
+    local selectorWindow = Rayfield:CreateWindow({
+        name = selectorTitle,
+        subtitle = "Acro Hub",
+        sidebarLayout = true,
+    })
+
+    local gamesTab = selectorWindow:CreateTab({ name = "Games", icon = 93364949241311 })
+    local selectedGame = "+1 Power Per Click"
+    local launched = false
+
+    gamesTab:CreateDropdown({
+        name = "Choose Game",
+        options = { "+1 Power Per Click", "+1 Keyboard Tube Slide", "Forsaken", "Driving Empire" },
+        currentOption = { "+1 Power Per Click" },
+        callback = function(option)
+            selectedGame = type(option) == "table" and option[1] or option
+        end,
+    })
+
+    gamesTab:CreateButton({
+        name = "Load Script",
+        callback = function()
+            if launched then return end
+            local loader = games[selectedGame]
+            if loader then
+                launched = true
+                closeWindow(selectorWindow, selectorTitle)
+                task.wait(0.1)
+                loader()
+            end
+        end,
+    })
+end
+
+-- ==========================================
+-- WORK.INK KEY SYSTEM
+-- ==========================================
+local function verifyWorkInkKey(token)
+    if type(token) ~= "string" then
+        return false
+    end
+
+    token = token:gsub("%s+", "")
+    if token == "" then
+        return false
+    end
+
+    local query = SINGLE_USE_TOKEN and "?deleteToken=1" or ""
+    local endpoint = "https://work.ink/_api/v2/token/isValid/" .. token .. query
+
+    local ok, response = pcall(function()
+        return game:HttpGet(endpoint)
+    end)
+
+    if not ok or not response then
+        return false
+    end
+
+    local parsedOk, data = pcall(function()
+        return HttpService:JSONDecode(response)
+    end)
+
+    return parsedOk and type(data) == "table" and data.valid == true
+end
+
+local authTitle = "Acro Hub Auth"
+local keyWindow = Rayfield:CreateWindow({
+    name = authTitle,
+    subtitle = "Key System",
+    sidebarLayout = true,
+})
+
+local keyTab = keyWindow:CreateTab({ name = "Authentication", icon = 93364949241311 })
+local enteredKey = ""
+local checking = false
+
+keyTab:CreateInput({
+    name = "Enter Work.ink Key",
+    placeholderText = "Paste your key here...",
+    removeTextAfterFocusLost = false,
+    callback = function(text)
+        enteredKey = text
+    end,
+})
+
+keyTab:CreateButton({
+    name = "Get Key (Copy Link)",
+    callback = function()
+        if setclipboard then
+            setclipboard(WORKINK_URL)
+        end
+        if Rayfield.Notify then
+            Rayfield:Notify({
+                title = "Link Copied",
+                content = "Paste the Work.ink link in your browser to get your key.",
+                duration = 5,
+            })
+        end
+    end,
+})
+
+keyTab:CreateButton({
+    name = "Verify Key",
+    callback = function()
+        if checking then return end
+        checking = true
+
+        task.spawn(function()
+            local valid = verifyWorkInkKey(enteredKey)
+            checking = false
+
+            if valid then
+                if Rayfield.Notify then
+                    Rayfield:Notify({
+                        title = "Access Granted",
+                        content = "Key verified! Opening Choose Game...",
+                        duration = 2,
+                    })
+                end
+                closeWindow(keyWindow, authTitle)
+                task.wait(0.15)
+                openGameSelector()
+            else
+                if Rayfield.Notify then
+                    Rayfield:Notify({
+                        title = "Invalid Key",
+                        content = "Key is invalid or expired. Click Get Key to generate a new one.",
+                        duration = 5,
+                    })
+                end
+            end
+        end)
+    end,
+})
